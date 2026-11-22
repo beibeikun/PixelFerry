@@ -25,26 +25,8 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 Section "PixelFerry" Main
-  SetRegView 32
-  ReadRegStr $0 HKLM "SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
-  ${If} $0 == ""
-  ${OrIf} $0 == "0.0.0.0"
-    ReadRegStr $0 HKCU "SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
-  ${EndIf}
-  ${If} $0 == ""
-  ${OrIf} $0 == "0.0.0.0"
-    InitPluginsDir
-    SetOutPath "$PLUGINSDIR"
-    File "${PROJECT_ROOT}\resources\MicrosoftEdgeWebview2Setup.exe"
-    DetailPrint "Installing Microsoft Edge WebView2 Runtime (internet required)..."
-    ExecWait '"$PLUGINSDIR\MicrosoftEdgeWebview2Setup.exe" /silent /install' $1
-    ${If} $1 != 0
-      MessageBox MB_ICONSTOP "WebView2 Runtime installation failed. Check your internet connection, install Microsoft Edge WebView2 Runtime, and run setup again."
-      Abort
-    ${EndIf}
-  ${EndIf}
   SetOutPath "$INSTDIR"
-  File /r "${PROJECT_ROOT}\release\PixelFerry\*"
+  File /r "${PORTABLE_ROOT}\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\PixelFerry"
   CreateShortcut "$SMPROGRAMS\PixelFerry\PixelFerry.lnk" "$INSTDIR\pixelferry.exe"
@@ -61,12 +43,13 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PixelFerry"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "PixelFerry"
   Delete "$INSTDIR\pixelferry.exe"
+  Delete "$INSTDIR\pixelferry-agent-bridge.exe"
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\THIRD_PARTY.md"
   Delete "$INSTDIR\Skia-LICENSE.txt"
   Delete "$INSTDIR\Cargo.lock"
-  Delete "$INSTDIR\package-lock.json"
-  Delete "$INSTDIR\MicrosoftEdgeWebview2Setup.exe"
+  Delete "$INSTDIR\LICENSE"
+
   Delete "$INSTDIR\vcruntime140.dll"
   Delete "$INSTDIR\vcruntime140_1.dll"
   Delete "$INSTDIR\msvcp140.dll"

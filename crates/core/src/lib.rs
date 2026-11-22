@@ -87,9 +87,11 @@ pub enum LayerKind {
     Rect,
     Circle,
     Deepseek,
+    #[serde(rename = "agentStatus")]
+    AgentStatus,
 }
 impl LayerKind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Image,
         Self::Video,
         Self::Text,
@@ -99,6 +101,7 @@ impl LayerKind {
         Self::Rect,
         Self::Circle,
         Self::Deepseek,
+        Self::AgentStatus,
     ];
     pub fn label(self) -> &'static str {
         match self {
@@ -111,6 +114,7 @@ impl LayerKind {
             Self::Rect => "矩形",
             Self::Circle => "圆形",
             Self::Deepseek => "DeepSeek",
+            Self::AgentStatus => "AI 工作状态",
         }
     }
 }
@@ -133,6 +137,8 @@ pub struct Layer {
     pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rich_text: Option<RichText>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent_status: Option<AgentStatusOptions>,
     pub font_size: f32,
     pub font_family: String,
     pub align: String,
@@ -171,6 +177,7 @@ impl Default for Layer {
             color: "#e6efff".into(),
             text: "自定义文字".into(),
             rich_text: None,
+            agent_status: None,
             font_size: 32.,
             font_family: "Microsoft YaHei".into(),
             align: "left".into(),
@@ -203,6 +210,12 @@ impl Layer {
             l.text.clear();
         }
         match kind {
+            LayerKind::AgentStatus => {
+                l.width = 440.;
+                l.height = 120.;
+                l.font_size = 20.;
+                l.agent_status = Some(AgentStatusOptions::default());
+            }
             LayerKind::Bar => {
                 l.width = 200.;
                 l.height = 22.;
@@ -216,6 +229,16 @@ impl Layer {
         l
     }
     pub fn validate(&self) -> Result<()> {
+        if let Some(options) = &self.agent_status {
+            ensure!(
+                self.kind == LayerKind::AgentStatus,
+                "只有 AI 工作状态组件支持状态配置"
+            );
+            ensure!(
+                ["both", "codex", "dsh"].contains(&options.source.as_str()),
+                "AI 状态来源无效"
+            );
+        }
         ensure!(!self.id.is_empty() && self.id.len() <= 100, "图层 ID 无效");
         for v in [
             self.x,
@@ -283,6 +306,20 @@ impl Layer {
             "DeepSeek 指标无效"
         );
         Ok(())
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentStatusOptions {
+    pub source: String,
+    pub show_counts: bool,
+}
+impl Default for AgentStatusOptions {
+    fn default() -> Self {
+        Self {
+            source: "both".into(),
+            show_counts: true,
+        }
     }
 }
 pub fn valid_color(c: &str) -> bool {

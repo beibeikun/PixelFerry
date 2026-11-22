@@ -430,6 +430,42 @@ mod tests {
         );
     }
     #[test]
+    fn agent_status_survives_package_roundtrip_without_local_integration_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Storage::new(dir.path()).unwrap();
+        let mut state = AppState::default();
+        let mut layer = Layer::new(LayerKind::AgentStatus);
+        layer.agent_status = Some(AgentStatusOptions {
+            source: "codex".into(),
+            show_counts: false,
+        });
+        layer.vertical_align = "bottom".into();
+        state.scenes[0].layers.push(layer.clone());
+        store.save(&state).unwrap();
+        assert_eq!(
+            store.load().unwrap().scenes[0].layers.last().unwrap(),
+            &layer
+        );
+        std::fs::create_dir_all(dir.path().join("integrations")).unwrap();
+        std::fs::write(
+            dir.path().join("integrations/connection.json"),
+            b"machine-only connection",
+        )
+        .unwrap();
+        let file = dir.path().join("agents.pixelferry");
+        export(&store, &state, &file, true).unwrap();
+        let imported = import(&store, &state, &file).unwrap();
+        let imported_layer = imported.scenes.last().unwrap().layers.last().unwrap();
+        assert_eq!(imported_layer.agent_status, layer.agent_status);
+        assert_eq!(imported_layer.vertical_align, "bottom");
+        let mut archive = ZipArchive::new(fs::File::open(file).unwrap()).unwrap();
+        assert!((0..archive.len()).all(|i| !archive
+            .by_index(i)
+            .unwrap()
+            .name()
+            .contains("integrations")));
+    }
+    #[test]
     fn rejects_traversal_without_mutation() {
         let dir = tempfile::tempdir().unwrap();
         let store = Storage::new(dir.path()).unwrap();
