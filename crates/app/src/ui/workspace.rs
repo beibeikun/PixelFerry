@@ -309,9 +309,14 @@ impl Studio {
                         |(i, (kind, glyph, detail))| {
                             let disabled =
                                 self.busy() || self.doc.active_scene().layers.len() >= 128;
-                            action(cx, ("component", i), kind.label(), move |this, _, cx| {
-                                this.add_layer(Layer::new(kind), cx)
-                            })
+                            action(
+                                cx,
+                                ("component", i),
+                                kind.label(),
+                                move |this, window, cx| {
+                                    this.add_layer(Layer::new(kind), window, cx)
+                                },
+                            )
                             .outline()
                             .w_full()
                             .disabled(disabled)
@@ -462,8 +467,7 @@ impl Studio {
                     menu.item(
                         PopupMenuItem::new(kind.label()).on_click(move |_, window, cx| {
                             let _ = view.update(cx, |this, cx| {
-                                this.add_layer(Layer::new(kind), cx);
-                                this.canvas_focus.focus(window, cx);
+                                this.add_layer(Layer::new(kind), window, cx);
                             });
                         }),
                     )
@@ -667,7 +671,7 @@ impl Studio {
                                             cx,
                                             "add-asset",
                                             "添加到场景",
-                                            move |this, _, cx| {
+                                            move |this, window, cx| {
                                                 let mut layer = Layer::new(if still {
                                                     LayerKind::Image
                                                 } else {
@@ -687,7 +691,7 @@ impl Studio {
                                                     .min(1.);
                                                 layer.width = (a.width as f32 * scale).max(4.);
                                                 layer.height = (a.height as f32 * scale).max(4.);
-                                                this.add_layer(layer, cx);
+                                                this.add_layer(layer, window, cx);
                                             },
                                         )
                                         .disabled(self.busy()),

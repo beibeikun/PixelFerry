@@ -523,7 +523,7 @@ impl Studio {
                 self.end_drag(cx);
                 cx.notify();
             }
-            "delete" => self.delete_layers(cx),
+            "backspace" | "delete" => self.delete_layers(cx),
             "left" | "up" | "down" | "right" => {
                 let n = if key.modifiers.shift { 10. } else { 1. };
                 let x = match key.key.as_str() {

@@ -431,7 +431,7 @@ impl Studio {
         }
     }
 
-    fn add_layer(&mut self, mut layer: Layer, cx: &mut Context<Self>) {
+    fn add_layer(&mut self, mut layer: Layer, window: &mut Window, cx: &mut Context<Self>) {
         let scene = self.doc.active_scene();
         layer.width = layer.width.min((scene.width as f32).max(4.));
         layer.height = layer.height.min((scene.height as f32).max(4.));
@@ -443,6 +443,7 @@ impl Studio {
             self.inspector_tab = InspectorTab::Properties;
             self.route = Route::Studio;
             self.output_mode = false;
+            self.canvas_focus.focus(window, cx);
         }
     }
 
