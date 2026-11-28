@@ -4,25 +4,24 @@
 
 把画面送往不同 USB 设备。
 
-Windows x64 屏幕控制平台，界面使用 Tauri 2 + React + TypeScript + shadcn/ui，设备、渲染、数据和存储继续使用 Rust。旧版 `../lg600-control` 保留用于对照和回退；本工程不修改旧程序、旧数据或原厂软件。
+“AI 工作状态”组件可汇总本机 DeepSeekHarness 与 Codex 的工作中／等待操作状态和会话数量。首次使用请到“状态接入”配置，Codex 还需审阅并信任 Hooks；详见 [接入说明](docs/agent-status.md)。
+
+Windows x64 屏幕控制平台。使用 Rust、GPUI 和 GPUI Kit 构建原生工作台，用 Skia 生成场景及设备画面。可继续使用已有 PixelFerry 配置、素材和场景包。
 
 ## 开发与运行
 
-开发需要 Node.js 22+、Rust stable、`rustup component add llvm-tools` 和 Windows MSVC/SDK C++ 编译环境。也可使用工程本地 `.tools/windows-sdk`、便携 MSVC 编译器及 SDK BuildTools 与 Rust 自带的 LLD，`scripts/build.ps1` 会自动配置。构建脚本为 Skia ICU 导出加上独立前缀，避免与 Windows 的 ICU 符号重名；请使用该脚本构建。首次构建需要下载依赖与 Skia 预编译包。
+开发使用 Rust 1.99.1 或更新版本、MSVC、Windows SDK 和 LLVM 工具（`rustup component add llvm-tools`）。发布构建还需要 Windows SDK 中的 `fxc.exe`。若使用工程本地便携工具链，将 Windows SDK 编译器放入 `.tools/fxc/`，或通过 `GPUI_FXC_PATH` 指定完整路径。构建脚本会为 Skia ICU 符号加前缀，避免和 Windows ICU 冲突。首次构建会下载 Rust 依赖与 Skia 预编译包。
 
-最终用户运行不需要 Node、Rust 或 .NET 开发环境。Windows 界面依赖 Microsoft Edge WebView2 Runtime；安装包检测缺失后使用随附的微软引导程序联网安装。便携版缺失运行时时，可运行同目录的 `MicrosoftEdgeWebview2Setup.exe`。不支持缺少 WebView2 的完全离线首次安装。
+便携版和安装包包含 FFmpeg、代理桥接程序及应用本地 VC 运行库，安装和运行无需 Node、Rust 或 WebView2。打包需要 NSIS，可用 `-MakeNsis` 指定 `makensis.exe`。
 
 从独立源码仓库构建时，先从 [FFmpeg 官网](https://ffmpeg.org/download.html)获取 Windows x64 的 `ffmpeg.exe`、`ffprobe.exe` 及该构建对应的许可文件，将它们放在一个目录，并把该目录传给准备脚本；本地旧工程的 `lg600-control/resources` 只是默认开发路径。
 
 ```powershell
 ./scripts/prepare-tools.ps1 -FfmpegDirectory C:\path\to\ffmpeg
-Push-Location frontend
-npm ci
-npm run build
-npm test
-Pop-Location
 ./scripts/build.ps1 -Action test
 ./scripts/build.ps1 -Action build -Release
+# 需要生成便携 ZIP 和安装包时运行
+./scripts/package.ps1
 ./target/release/pixelferry.exe --simulate --data-dir=C:\Temp\PixelFerry-demo
 ```
 
@@ -41,9 +40,9 @@ Windows GUI 可执行文件在 PowerShell 中直接启动会立即返回；诊�
 
 正常启动使用 `%APPDATA%/PixelFerry/`。关闭窗口隐藏到托盘并继续播放；托盘“完全退出”停止后台及设备进程。场景与素材全局共享，每块屏独立选择场景、留边／裁切、画质、帧率与受支持的硬件控制。
 
-左侧工作台通过“场景库 / 组件库”标签切换。场景库展示真实场景缩略图，支持新建、切换、导入和导出；缩略图完整等比显示，编辑后自动更新，视频及动态参数显示采样画面，可见的动态场景每 10 秒刷新一次。组件库提供文字、时钟、传感器、DeepSeek、进度条、矩形、圆形、图片和动态媒体 9 类基础组件，点击添加到当前场景；图片和动态媒体可在右侧属性中选择已导入的素材。画布顶部仍保留快捷添加入口。缩略图仅在内存缓存，不写入配置或场景包。
+左侧工作台通过“场景库 / 组件库”标签切换。场景库展示真实场景缩略图，支持新建、切换、导入和导出；缩略图完整等比显示，编辑后自动更新，视频及动态参数显示采样画面，可见的动态场景每 10 秒刷新一次。组件库提供文字、时钟、传感器、DeepSeek、进度条、矩形、圆形、图片和动态媒体和 AI 工作状态 10 类组件，点击添加到当前场景；图片和动态媒体可在右侧属性中选择已导入的素材。画布顶部仍保留快捷添加入口。缩略图仅在内存缓存，不写入配置或场景包。
 
-编辑器：Shift/Ctrl 多选、空白拖动框选、Ctrl+A 全选、Esc 取消、方向键移动、Shift+方向键移动 10 像素、Delete 删除、Ctrl+Z / Ctrl+Shift+Z 撤销重做、Ctrl+S 保存。角柄等比缩放，边柄调整单轴，Alt 暂停吸附并使用居中缩放，上方圆点旋转，Shift 旋转对齐 15°。
+编辑器：Shift/Ctrl 多选、空白拖动框选、Ctrl+A 全选、Esc 取消、方向键移动、Shift+方向键移动 10 像素、Backspace / Delete 删除选中的未锁定组件、Ctrl+Z / Ctrl+Shift+Z 撤销重做、Ctrl+S 保存。角柄等比缩放，边柄调整单轴，Alt 暂停吸附并使用居中缩放，上方圆点旋转，Shift 旋转对齐 15°。
 
 ### 文字与动态参数混排
 
@@ -66,16 +65,16 @@ Windows GUI 可执行文件在 PowerShell 中直接启动会立即返回；诊�
 | render | Skia 画面、中文排版、毛玻璃、FFmpeg 解码和 JPEG |
 | services | Afterburner 只读采样、DeepSeek、定点消费记录和 DPAPI |
 | storage | 原子配置、媒体导入、场景 ZIP 校验及旧版迁移 |
-| app | Tauri 2 命令桥接、托盘、用户专属命名管道、后台和独立设备进程 |
-| frontend | React 19 / TypeScript / Vite / Tailwind 4 / shadcn Base Nova 组件、Zustand 编辑历史 |
+| app | GPUI 原生工作台、Windows 托盘、用户专属命名管道、后台和独立设备进程 |
+| agent-status | DeepSeekHarness 与 Codex 的本机状态桥接 |
 
 LG600 的 VID/PID、双接口、480×480、1020 字节 JPEG 分片及 80 FPS 重复末帧策略只在适配器层声明。后续型号新增内置 Rust 适配器，不修改通用场景模型。
 
 输出接口携带显式尺寸和帧格式，支持 JPEG、RGBA8 和小端 RGB565。模拟设备分别声明三种格式，运行时按屏幕能力编码；预览仍使用同一帧的 RGBA 数据。JPEG 分包只由 LG600 适配器处理。
 
-React 仅绘制编辑辅助框并显示 Rust 返回的 RGBA 画面，场景仍由 Skia 绘制。Tauri 通过类型明确的命令连接现有本地后台；文件选择、导入导出和 Key 操作由 Rust 完成。主窗口关闭时保存并收起，设备后台继续播放。前端具有保存队列和操作屏障，导入、导出、迁移与退出会等待尚未保存的修改。
+GPUI 绘制画布编辑辅助框并显示 Skia 的帧。编辑预览与缩略图直接传递像素，设备预览继续通过本机命名管道获取。主窗口关闭时保存并收起，设备后台继续播放。导入、导出、迁移与完全退出会等待尚未保存的修改。
 
-界面使用奶油白、薄荷绿和珊瑚橘，支持深海蓝主题。工作台包含共享场景、画布和属性／图层面板；设备港口按物理设备及屏幕分别绑定；素材库可复用已有媒体。官方 shadcn 组件源码保存在 `frontend/src/components/ui/`，样式位于 `frontend/src/styles.css`，不依赖在线字体或 CDN。
+工作台默认使用炭灰界面与薄荷绿强调色，设置中可切换浅色。三栏工作台提供场景与组件库、画布及属性和图层。设备港口按物理设备及屏幕绑定，素材库显示已导入的媒体。
 
 ## 迁移与场景包
 

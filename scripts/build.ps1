@@ -1,6 +1,10 @@
 param([ValidateSet('check','test','build','clippy')][string]$Action='build',[switch]$Release)
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
+$portableFxc = Join-Path $projectRoot '.tools/fxc/fxc.exe'
+if (!$env:GPUI_FXC_PATH -and (Test-Path -LiteralPath $portableFxc)) {
+    $env:GPUI_FXC_PATH = $portableFxc
+}
 $resourceCompiler=Get-ChildItem (Join-Path $projectRoot '.tools/sdk-buildtools/bin/*/x64/rc.exe') -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($resourceCompiler) { $env:PATH=$resourceCompiler.DirectoryName+';'+$env:PATH }
 $cppCompiler=Get-ChildItem (Join-Path $projectRoot '.tools/Contents/VC/Tools/MSVC/*/bin/Hostx64/x64/cl.exe') -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -11,10 +15,6 @@ if ($cppCompiler) {
     $env:AR=Join-Path $cppCompiler.DirectoryName 'lib.exe'
     $includeCandidates=@('.tools/windows-sdk/crt/include','.tools/windows-sdk/sdk/include/um','.tools/windows-sdk/sdk/include/shared','.tools/windows-sdk/sdk/include/winrt','.tools/windows-sdk/sdk/include/ucrt')
     $env:INCLUDE=(@($includeCandidates | ForEach-Object {Join-Path $projectRoot $_} | Where-Object {Test-Path $_}) -join ';')
-}
-if (!(Test-Path (Join-Path $projectRoot 'frontend/dist/index.html'))) {
-    Push-Location (Join-Path $projectRoot 'frontend')
-    try { & npm run build; if ($LASTEXITCODE -ne 0) {throw 'Frontend build failed.'} } finally {Pop-Location}
 }
 $cargoExecutable=Join-Path $env:USERPROFILE '.cargo/bin/cargo.exe'
 if (!(Test-Path $cargoExecutable)) { throw 'Install Rust with rustup first.' }
@@ -32,9 +32,9 @@ if ($Release) { $cargoArguments+='--release' }
 Push-Location $projectRoot
 try {
     if ($Action -ne 'check') {
-        # Resolve the complete workspace feature graph before patching Skia;
-        # Tauri enables shared dependencies that change the native build hash.
+        # Resolve the complete workspace feature graph before patching Skia.
         $nativeArguments=@('check','--workspace')
+        if ($Action -eq 'test') { $nativeArguments+='--all-targets' }
         if ($Release) { $nativeArguments+='--release' }
         & $cargoExecutable @nativeArguments
         if ($LASTEXITCODE -ne 0) { throw 'Native renderer preparation failed.' }

@@ -131,6 +131,7 @@ pub fn serve(store: Storage, simulate: bool) -> Result<()> {
     let (service_tx, service_rx) = mpsc::channel::<ServiceCommand>();
     let (data_tx, data_rx) = mpsc::sync_channel(2);
     let (sensor_tx, sensor_rx) = mpsc::sync_channel(2);
+    let (agent_tx, agent_rx) = mpsc::sync_channel(1);
     let service_alive = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let sensor_alive = service_alive.clone();
     thread::spawn(move || {
@@ -141,6 +142,20 @@ pub fn serve(store: Storage, simulate: bool) -> Result<()> {
         }
     });
     let services_root = store.root.clone();
+    let agents_root = store.root.clone();
+    let agents_alive = service_alive.clone();
+    thread::spawn(move || {
+        let mut agents = services::agent_status::Service::new(&agents_root);
+        let mut reported = Instant::now() - Duration::from_secs(1);
+        while agents_alive.load(std::sync::atomic::Ordering::Relaxed) {
+            let snapshot = agents.tick();
+            if reported.elapsed() >= Duration::from_millis(500) {
+                let _ = agent_tx.try_send(snapshot);
+                reported = Instant::now();
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+    });
     thread::spawn(move || {
         let mut service = deepseek::Service::new(&services_root);
         loop {
@@ -170,6 +185,12 @@ pub fn serve(store: Storage, simulate: bool) -> Result<()> {
     });
     let mut running = true;
     while running {
+        while let Ok(snapshot) = agent_rx.try_recv() {
+            if data.agent_status != snapshot {
+                data.agent_status = snapshot;
+                revision += 1;
+            }
+        }
         while let Ok(snapshot) = data_rx.try_recv() {
             data.deepseek = snapshot.deepseek;
             revision += 1;
@@ -817,6 +838,14 @@ pub fn self_test(store: &Storage) -> Result<()> {
         }),
         ..Layer::new(LayerKind::Text)
     });
+    scene.layers.push(Layer {
+        x: 16.,
+        y: 372.,
+        width: 448.,
+        height: 96.,
+        font_size: 18.,
+        ..Layer::new(LayerKind::AgentStatus)
+    });
     let expected = Renderer::new(&store.media(), &default_tools())
         .render(pixelferry_render::RenderRequest {
             scene,
@@ -883,7 +912,7 @@ pub fn self_test(store: &Storage) -> Result<()> {
         thread::sleep(Duration::from_millis(100));
     }
     ensure!(recovered, "设备进程异常退出后的隔离与恢复失败");
-    let report = serde_json::json!({"passed":true,"devices":3,"screens":5,"independentPixels":true,"installationDirections":true,"mixedText":true,"workerCrashRecovery":true,"statuses":last.statuses});
+    let report = serde_json::json!({"passed":true,"devices":3,"screens":5,"independentPixels":true,"installationDirections":true,"mixedText":true,"agentStatus":true,"workerCrashRecovery":true,"statuses":last.statuses});
     std::fs::write(
         store.root.join("selftest.json"),
         serde_json::to_vec_pretty(&report)?,

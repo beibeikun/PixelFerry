@@ -51,6 +51,8 @@ pub struct DataSnapshot {
     #[serde(default)]
     pub sensor_error: Option<String>,
     pub deepseek: deepseek::Snapshot,
+    #[serde(default, rename = "agentStatus")]
+    pub agent_status: pixelferry_services::agent_status::Snapshot,
 }
 pub fn color(value: &str) -> Color {
     let n = u32::from_str_radix(value.trim_start_matches('#'), 16).unwrap_or(0);
@@ -483,6 +485,11 @@ impl Renderer {
                         LayerKind::Deepseek => {
                             deepseek::text(&layer.deepseek_metric, &data.deepseek, prefs, now)
                         }
+                        LayerKind::AgentStatus => {
+                            let options = layer.agent_status.clone().unwrap_or_default();
+                            data.agent_status
+                                .text(&options.source, options.show_counts, now)
+                        }
                         _ => layer.text.clone(),
                     };
                     draw_text(canvas, &text, layer);
@@ -625,6 +632,74 @@ fn vertical_offset(align: &str, height: f32, text_height: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn agent_status_uses_shared_text_layout_all_formats_and_expiry() {
+        use pixelferry_services::agent_status::{Provider, Snapshot, Source};
+        let mut scene = Scene::blank("agents", 480, 240);
+        let layer = Layer {
+            x: 0.,
+            y: 0.,
+            width: 480.,
+            height: 240.,
+            font_size: 24.,
+            align: "center".into(),
+            vertical_align: "bottom".into(),
+            agent_status: Some(AgentStatusOptions::default()),
+            ..Layer::new(LayerKind::AgentStatus)
+        };
+        scene.layers.push(layer);
+        let data = DataSnapshot {
+            agent_status: Snapshot {
+                providers: vec![
+                    Provider {
+                        source: Source::Dsh,
+                        status: "waiting".into(),
+                        running: Some(2),
+                        waiting: Some(1),
+                        updated_at: Some(1000),
+                    },
+                    Provider {
+                        source: Source::Codex,
+                        status: "idle".into(),
+                        running: Some(0),
+                        waiting: Some(0),
+                        updated_at: Some(1000),
+                    },
+                ],
+            },
+            ..Default::default()
+        };
+        let draw = |scene: &Scene, format, now| {
+            Renderer::new(Path::new("."), Path::new("."))
+                .render(RenderRequest {
+                    scene,
+                    assets: &[],
+                    data: &data,
+                    prefs: &DeepSeekPreferences::default(),
+                    size: (480, 240),
+                    fit: Fit::Contain,
+                    direction: 0,
+                    quality: 70,
+                    format,
+                    now,
+                })
+                .unwrap()
+        };
+        let expected_text = data.agent_status.text("both", true, 1000);
+        let mut reference = scene.clone();
+        reference.layers[0].kind = LayerKind::Text;
+        reference.layers[0].agent_status = None;
+        reference.layers[0].text = expected_text;
+        let expected = draw(&reference, FrameFormat::Rgba8, 1000).rgba;
+        for format in [FrameFormat::Rgba8, FrameFormat::Jpeg, FrameFormat::Rgb565Le] {
+            assert_eq!(draw(&scene, format, 1000).rgba, expected);
+        }
+        reference.layers[0].text = data.agent_status.text("both", true, 12000);
+        assert_eq!(
+            draw(&scene, FrameFormat::Rgba8, 12000).rgba,
+            draw(&reference, FrameFormat::Rgba8, 12000).rgba
+        );
+    }
     #[test]
     fn thumbnail_samples_media_rich_text_and_releases_video_decoders() {
         let root = std::env::temp_dir().join(format!("pixelferry-thumbnail-{}", new_id()));

@@ -3,9 +3,5 @@
 /resources/tools/
 /release/
 /artifacts/
-/frontend/node_modules/
-/frontend/dist/
-/crates/app/gen/
-/resources/MicrosoftEdgeWebview2Setup.exe
 /artifacts*.log
 *.tmp

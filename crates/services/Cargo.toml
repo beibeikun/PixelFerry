@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 [dependencies]
 pixelferry-core = { path = "../core" }
+pixelferry-agent-status = { path = "../agent-status" }
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true

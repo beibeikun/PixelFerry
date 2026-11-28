@@ -1,8 +1,10 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
+#[cfg(windows)]
 mod instance;
 mod ipc;
 mod platform;
 mod runtime;
+#[cfg(windows)]
 mod ui;
 use anyhow::Result;
 use pixelferry_storage::{default_root, Storage};
@@ -83,5 +85,10 @@ fn run() -> Result<()> {
     if args.iter().any(|s| s == "--self-test") {
         return runtime::self_test(&store);
     }
-    ui::run(store, simulate)
+    #[cfg(windows)]
+    {
+        ui::run(store, simulate)
+    }
+    #[cfg(not(windows))]
+    anyhow::bail!("PixelFerry desktop requires Windows")
 }
