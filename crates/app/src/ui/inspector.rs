@@ -200,7 +200,6 @@ impl Studio {
                             ),
                     ),
             )
-            .child(self.output_settings(window, cx))
     }
 
     fn copy_scene(&mut self, cx: &mut Context<Self>) {
@@ -624,7 +623,6 @@ impl Studio {
                 .ghost()
                 .disabled(locked),
             )
-            .child(self.output_settings(window, cx))
     }
 
     fn alignment(&self, cx: &Context<Self>) -> Div {
